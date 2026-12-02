@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#000000" />
+  <title>BLOCKS — TETRIS</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+    :root { color-scheme: dark; --bg:#10121b; --panel:#191c28; --line:#303344; --muted:#9296aa; --text:#f4f3fa; --pink:#ff5caa; --cyan:#51e4ed; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 50% 0%, #252139 0%, var(--bg) 58%); color:var(--text); font-family:'Space Grotesk',sans-serif; display:flex; justify-content:center; align-items:center; padding:28px 18px; }
+    button { color:inherit; font:inherit; }
+    .app { width:min(920px,100%); }
+    header { display:flex; align-items:center; justify-content:space-between; margin:0 auto 24px; max-width:600px; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .mark { width:34px; height:34px; display:grid; grid-template-columns:repeat(2,1fr); gap:3px; transform:rotate(-8deg); }
+    .mark i { display:block; border-radius:3px; background:var(--pink); box-shadow:0 0 13px #ff5caa55; }
+    .mark i:nth-child(2),.mark i:nth-child(3) { background:var(--cyan); box-shadow:0 0 13px #51e4ed55; }
+    .brand-name { font-size:14px; font-weight:700; letter-spacing:.17em; }
+    .brand-name span { color:var(--pink); }
+    .status { color:var(--muted); font:11px 'DM Mono',monospace; letter-spacing:.08em; display:flex; align-items:center; gap:8px; }
+    .dot { width:7px; height:7px; border-radius:50%; background:#63e6a1; box-shadow:0 0 10px #63e6a1; }
+    .layout { display:grid; grid-template-columns:minmax(0,1fr) 194px; gap:18px; max-width:600px; margin:auto; align-items:stretch; }
+    .board-wrap { position:relative; padding:10px; border:1px solid #343548; border-radius:14px; background:linear-gradient(145deg,#1c1e2a,#141620); box-shadow:0 22px 70px #0007, inset 0 1px #ffffff0b; }
+    #board { display:block; width:100%; height:auto; aspect-ratio:1/2; border-radius:7px; background:#11131d; }
+    .overlay { position:absolute; inset:10px; border-radius:7px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:24px; background:#10121bcc; backdrop-filter:blur(5px); transition:opacity .2s; }
+    .overlay.hidden { opacity:0; pointer-events:none; }
+    .overlay h1 { margin:0 0 8px; font-size:28px; letter-spacing:-.04em; }
+    .overlay p { color:#a6a9bb; line-height:1.6; font-size:13px; margin:0 0 22px; }
+    .primary { border:0; border-radius:8px; padding:12px 22px; font-weight:700; background:var(--pink); color:#220d1b; cursor:pointer; box-shadow:0 5px 22px #ff5caa42; transition:transform .15s,filter .15s; }
+    .primary:hover { transform:translateY(-2px); filter:brightness(1.08); }
+    aside { display:flex; flex-direction:column; gap:12px; }
+    .card { border:1px solid var(--line); border-radius:12px; padding:15px; background:linear-gradient(145deg,#1c1e2a,#171923); }
+    .label { color:var(--muted); font:10px 'DM Mono',monospace; letter-spacing:.14em; text-transform:uppercase; }
+    .score { margin-top:7px; font:500 30px 'DM Mono',monospace; letter-spacing:-.06em; }
+    .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+    .stat-value { margin-top:5px; font:18px 'DM Mono',monospace; }
+    #next { display:block; width:100%; height:142px; margin-top:7px; }
+    .actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .secondary { border:1px solid #3a3d50; border-radius:8px; background:#222532; color:#e8e7f0; padding:10px 7px; cursor:pointer; font-size:12px; transition:background .15s,border-color .15s; }
+    .secondary:hover { background:#2a2d3d; border-color:#5a5d73; }
+    .controls { margin-top:auto; color:var(--muted); font-size:11px; line-height:1.85; }
+    .key { display:inline-block; min-width:20px; padding:1px 5px; margin:1px 2px 1px 0; text-align:center; border:1px solid #414457; border-radius:4px; color:#dddce8; background:#222532; font:10px 'DM Mono',monospace; }
+    .mobile-controls { display:none; }
+    footer { max-width:600px; margin:16px auto 0; color:#777b8e; font:10px 'DM Mono',monospace; letter-spacing:.06em; display:flex; justify-content:space-between; }
+    @media (max-width:600px) {
+      body { align-items:flex-start; padding:18px 12px 24px; }
+      header { margin-bottom:15px; }
+      .layout { grid-template-columns:minmax(0,1fr) 118px; gap:9px; }
+      .board-wrap { padding:6px; border-radius:10px; }
+      .overlay { inset:6px; }
+      aside { gap:8px; }
+      .card { padding:10px; border-radius:9px; }
+      .score { font-size:21px; }
+      .label { font-size:9px; }
+      .stats { gap:7px; }
+      .stat-value { font-size:15px; }
+      #next { height:102px; }
+      .secondary { padding:9px 3px; font-size:10px; }
+      .controls { display:none; }
+      .mobile-controls { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; max-width:600px; margin:12px auto 0; }
+      .mobile-controls button { border:1px solid #3a3d50; background:#202330; border-radius:9px; height:44px; font-size:17px; touch-action: manipulation; }
+      .mobile-controls button:active { background:#383246; border-color:var(--pink); }
+      .mobile-controls .drop { color:var(--pink); font-size:12px; font-weight:700; }
+      footer { font-size:9px; }
+    }
+    /* Arcade cabinet visual pass */
+    :root {
+      --bg:#090b12; --panel:#121622; --line:#272d3c; --muted:#848da2; --text:#f4f7ff;
+      --pink:#ff4f9a; --cyan:#54e8f2; --lime:#c8ff6b;
+    }
+    body {
+      position:relative; overflow-x:hidden; isolation:isolate;
+      background:radial-gradient(ellipse at 50% 8%,#22213c 0%,#11131e 42%,#090b12 78%);
+    }
+    body::before {
+      content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.2;
+      background-image:linear-gradient(#79819a12 1px,transparent 1px),linear-gradient(90deg,#79819a12 1px,transparent 1px);
+      background-size:42px 42px; mask-image:linear-gradient(to bottom,black,transparent 82%);
+    }
+    .app { width:min(920px,100%); }
+    header { max-width:568px; margin-bottom:18px; padding:0 2px; }
+    .brand { gap:11px; }
+    .mark { width:31px; height:31px; gap:3px; }
+    .mark i { border-radius:2px; }
+    .brand-name { font-size:13px; letter-spacing:.2em; }
+    .status { padding:7px 10px; border:1px solid #ffffff12; border-radius:999px; background:#ffffff08; color:#b9c1d4; font-size:9px; letter-spacing:.15em; }
+    .dot { width:6px; height:6px; }
+    .layout { max-width:568px; grid-template-columns:minmax(0,1fr) 174px; gap:14px; }
+    .board-wrap {
+      padding:9px; border:1px solid #44445b; border-radius:16px;
+      background:linear-gradient(145deg,#27283b 0%,#141722 38%,#0e1119 100%);
+      box-shadow:0 30px 90px #0009,0 0 42px #a261ff12,inset 0 1px #ffffff20;
+    }
+    .board-wrap::before { content:""; position:absolute; z-index:2; top:0; left:22%; right:22%; height:1px; background:linear-gradient(90deg,transparent,#ff72bd99,transparent); }
+    #board { border-radius:8px; background:#0b0e17; box-shadow:inset 0 0 38px #0009; }
+    .overlay { inset:9px; border-radius:8px; background:linear-gradient(180deg,#10121bd9,#11111bea); }
+    .overlay h1 { font-size:clamp(25px,5vw,34px); font-weight:700; letter-spacing:-.06em; text-shadow:0 0 30px #ff4f9a44; }
+    .overlay p { max-width:250px; color:#a7aec1; font-size:12px; }
+    .primary { padding:12px 23px; border-radius:7px; background:linear-gradient(135deg,#ff73b4,#ff4f9a); color:#210b18; font-size:12px; letter-spacing:.02em; box-shadow:0 7px 24px #ff4f9a3d,inset 0 1px #ffffff66; }
+    .primary:active { transform:translateY(0) scale(.98); }
+    aside { gap:10px; }
+    .card { position:relative; overflow:hidden; padding:14px; border:1px solid #ffffff12; border-radius:11px; background:linear-gradient(145deg,#181c29eF,#10131d); box-shadow:0 10px 28px #0002,inset 0 1px #ffffff0a; }
+    .card:first-child::after { content:""; position:absolute; top:0; right:14px; width:36px; height:1px; background:var(--cyan); box-shadow:0 0 12px var(--cyan); opacity:.7; }
+    .label { color:#7f899f; font-size:9px; letter-spacing:.17em; }
+    .score { margin-top:8px; color:#f7f8ff; font-size:28px; text-shadow:0 0 22px #54e8f225; }
+    .stats { margin-top:14px; padding-top:11px; border-top:1px solid #ffffff10; }
+    .stat-value { color:#cbd2e1; font-size:16px; }
+    #next { height:126px; margin-top:4px; }
+    .actions { gap:7px; }
+    .secondary { padding:10px 5px; border:1px solid #353b4c; border-radius:7px; background:#191d29; color:#c8cede; font-size:10px; }
+    .secondary:hover { background:#222738; border-color:#596174; color:#fff; }
+    .controls { margin-top:auto; color:#939caf; font-size:10px; }
+    .key { min-width:19px; border-color:#343a4b; border-radius:4px; background:#202432; color:#e3e8f4; font-size:9px; }
+    .mobile-controls button { border-color:#303749; background:linear-gradient(145deg,#202535,#151925); box-shadow:0 4px 10px #0003,inset 0 1px #ffffff10; }
+    .mobile-controls button:active { background:#33263c; border-color:var(--pink); }
+    footer { max-width:568px; margin-top:13px; color:#656d80; font-size:9px; letter-spacing:.1em; }
+    @media (max-width:600px) {
+      body { padding:18px 12px 24px; }
+      header { max-width:100%; margin-bottom:14px; }
+      .layout { max-width:100%; grid-template-columns:minmax(0,1fr) 112px; gap:8px; }
+      .board-wrap { padding:6px; border-radius:11px; }
+      .overlay { inset:6px; }
+      .card { padding:9px; border-radius:8px; }
+      .score { font-size:19px; }
+      .stats { margin-top:10px; padding-top:8px; }
+      #next { height:94px; }
+      .actions { grid-template-columns:1fr; }
+      .secondary { padding:8px 3px; }
+      .mobile-controls { gap:6px; }
+      .mobile-controls button { height:42px; border-radius:8px; }
+      footer { max-width:100%; gap:10px; }
+    }
+    @media (max-width:360px) {
+      .layout { grid-template-columns:minmax(0,1fr) 96px; gap:7px; }
+      .card { padding:7px; }
+      .score { font-size:16px; }
+      .brand-name { font-size:11px; }
+      .status { padding:6px 8px; }
+      footer span:last-child { display:none; }
+    }
+    /* Chiikawa-inspired cozy pastel theme */
+    :root {
+      color-scheme:light;
+      --bg:#fff8f2; --panel:#fffdf9; --line:#f0dfe0; --muted:#a18b8e; --text:#59454a;
+      --pink:#f5a9bd; --cyan:#9fdde2; --lime:#c9df9a;
+    }
+    body {
+      color:var(--text);
+      background:radial-gradient(ellipse at 50% 0%,#fff 0%,#fff5f1 42%,#f9edf0 100%);
+    }
+    body::before {
+      opacity:.44;
+      background-image:radial-gradient(#edb9c755 1.2px,transparent 1.2px);
+      background-size:24px 24px;
+      mask-image:linear-gradient(to bottom,black,transparent 88%);
+    }
+    header { max-width:568px; }
+    .brand { gap:10px; }
+    .mascot-trio { display:flex; align-items:center; width:76px; height:40px; }
+    .mascot-trio svg { width:36px; height:36px; flex:none; margin-right:-8px; filter:drop-shadow(0 3px 2px #a56a5a22); }
+    .brand-name { color:#75535e; font-size:13px; letter-spacing:.08em; }
+    .brand-name span { color:#e787a4; }
+    .status { border-color:#ead9d8; background:#fffaf6; color:#9b8589; box-shadow:0 3px 12px #c6887d10; }
+    .dot { background:#9dcc8d; box-shadow:0 0 0 3px #9dcc8d30; }
+    .layout { max-width:568px; }
+    .board-wrap {
+      border:2px solid #efdadd; border-radius:20px; padding:9px;
+      background:linear-gradient(145deg,#fffefa,#fff4f0);
+      box-shadow:0 18px 45px #bd82901c,0 3px 0 #f0dadd,inset 0 1px #fff;
+    }
+    .board-wrap::before { height:3px; top:0; left:30%; right:30%; border-radius:0 0 8px 8px; background:linear-gradient(90deg,#f6b6c8,#f9d88e,#b6dfe0); box-shadow:none; opacity:.8; }
+    #board { background:#fffaf6; box-shadow:inset 0 0 0 1px #f3e8e4; }
+    .overlay { background:#fff8f0eF; backdrop-filter:blur(4px); }
+    .overlay h1 { color:#75535e; text-shadow:0 3px 0 #f5d9df; }
+    .overlay p { color:#9b8589; }
+    .primary { background:linear-gradient(135deg,#f5bdc9,#f39bb3); color:#704653; box-shadow:0 5px 0 #e490a8,0 9px 18px #eaa8b533; }
+    .primary:hover { filter:brightness(1.03); }
+    .card { border:1px solid #f0dfdf; border-radius:14px; background:linear-gradient(145deg,#fffefa,#fff8f4); box-shadow:0 7px 20px #bd829012,inset 0 1px #fff; }
+    .card:first-child::after { background:#b3d9bd; box-shadow:0 0 8px #b3d9bd; }
+    .label { color:#a58d91; }
+    .score { color:#a45f76; text-shadow:0 2px 0 #f9e3e8; }
+    .stats { border-color:#f1e5e2; }
+    .stat-value { color:#765c63; }
+    .secondary { border-color:#edddde; background:#fffaf7; color:#816a70; box-shadow:0 2px 0 #f0e2e1; }
+    .secondary:hover { border-color:#e8bdc7; background:#fff1f3; color:#75515d; }
+    .key { border-color:#ebdada; background:#fffaf7; color:#856b72; }
+    .controls { color:#9b8589; }
+    .mobile-controls button { border-color:#efdcde; background:linear-gradient(145deg,#fffefa,#fff2f1); color:#866b73; box-shadow:0 3px 0 #eedcde; }
+    .mobile-controls button:active { background:#ffe8ee; border-color:#e9a8ba; }
+    .mobile-controls .drop { color:#c86987; }
+    .mobile-controls .hold { color:#769a7c; font-size:11px; font-weight:700; letter-spacing:.08em; }
+    #hold { display:block; width:100%; height:82px; margin-top:2px; }
+    footer { color:#ae9698; }
+    @media (max-width:600px) {
+      .mascot-trio { width:65px; height:36px; }
+      .mascot-trio svg { width:32px; height:32px; }
+      .board-wrap { border-radius:13px; }
+      .card { border-radius:10px; }
+      #hold { height:64px; }
+    }
+    @media (max-width:360px) { .brand-name { font-size:11px; } }
+    /* DESIGN.md: austere monochrome, editorial typography, hairline rules */
+    :root {
+      color-scheme:dark;
+      --bg:#000; --panel:#0d0d0d; --line:#262626; --muted:#999; --text:#fff;
+      --pink:#fff; --cyan:#fff; --lime:#fff;
+    }
+    body { color:#fff; background:#000; font-family:Arial,Helvetica,sans-serif; }
+    body::before { display:none; }
+    .app { width:min(920px,100%); }
+    header { max-width:568px; margin-bottom:22px; padding:0; }
+    .brand { gap:0; }
+    .brand-name { color:#fff; font-family:Arial,Helvetica,sans-serif; font-size:14px; font-weight:400; letter-spacing:6px; text-transform:uppercase; }
+    .brand-name span { color:#999; font:400 10px ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:2px; margin-left:12px; }
+    .brand-sub { color:#666; font:400 9px ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:2px; }
+    .status { border:0; border-radius:0; background:transparent; color:#999; padding:0; font:400 10px ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:2px; }
+    .status .dot { display:none; }
+    .layout { max-width:568px; grid-template-columns:minmax(0,1fr) 174px; gap:24px; }
+    .board-wrap { padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; }
+    .board-wrap::before { display:none; }
+    #board { border-radius:0; background:#000; box-shadow:none; }
+    .overlay { inset:0; border-radius:0; background:#000e; backdrop-filter:none; }
+    .overlay h1 { color:#fff; font:400 clamp(24px,5vw,32px)/1.2 Arial,Helvetica,sans-serif; letter-spacing:3px; text-transform:uppercase; text-shadow:none; }
+    .overlay p { color:#ccc; font:400 14px/1.6 Georgia,'Times New Roman',serif; }
+    .primary { min-height:44px; padding:13px 30px; border:1px solid #fff; border-radius:9999px; background:transparent; color:#fff; box-shadow:none; font:400 11px/1 ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:2px; text-transform:uppercase; }
+    .primary:hover { transform:none; filter:none; background:#fff; color:#000; }
+    aside { gap:0; }
+    .card { overflow:visible; padding:17px 0; border:0; border-bottom:1px solid #262626; border-radius:0; background:transparent; box-shadow:none; }
+    .card:first-child::after { display:none; }
+    .label { color:#999; font:400 9px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:2px; text-transform:uppercase; }
+    .score { color:#fff; margin-top:9px; font:400 27px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:1px; text-shadow:none; }
+    .stats { margin-top:14px; padding-top:12px; border-top:1px solid #262626; }
+    .stat-value { color:#e6e6e6; font:400 16px/1.3 Arial,Helvetica,sans-serif; }
+    #next,#hold { background:#000; }
+    .secondary { min-height:40px; padding:10px 6px; border:1px solid #666; border-radius:9999px; background:transparent; box-shadow:none; color:#fff; font:400 9px/1 ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:1px; text-transform:uppercase; }
+    .secondary:hover { border-color:#fff; background:#fff; color:#000; }
+    .controls { border-bottom:0; margin-top:auto; color:#ccc; font:400 12px/1.9 Georgia,'Times New Roman',serif; }
+    .key { min-width:20px; padding:2px 5px; border:1px solid #3a3a3a; border-radius:0; background:transparent; color:#fff; font:400 9px ui-monospace,SFMono-Regular,Consolas,monospace; }
+    .mobile-controls button { min-height:44px; border:1px solid #3a3a3a; border-radius:9999px; background:transparent; box-shadow:none; color:#fff; }
+    .mobile-controls button:active { border-color:#fff; background:#fff; color:#000; }
+    .mobile-controls .drop,.mobile-controls .hold { color:#fff; }
+    footer { max-width:568px; margin-top:18px; padding-top:12px; border-top:1px solid #262626; color:#666; font:400 8px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:1.5px; }
+    @media (max-width:600px) {
+      header { margin-bottom:16px; }
+      .layout { max-width:100%; grid-template-columns:minmax(0,1fr) 112px; gap:14px; }
+      .card { padding:12px 0; }
+      .score { font-size:18px; }
+      .stats { gap:5px; margin-top:10px; padding-top:9px; }
+      .stat-value { font-size:14px; }
+      #next { height:94px; }
+      #hold { height:64px; }
+      .actions { grid-template-columns:1fr; gap:8px; }
+      .secondary { min-height:40px; padding:8px 2px; font-size:8px; }
+      .mobile-controls { gap:6px; }
+      .mobile-controls button { height:44px; }
+      footer { max-width:100%; }
+    }
+    @media (max-width:360px) {
+      .layout { grid-template-columns:minmax(0,1fr) 96px; gap:10px; }
+      .brand-name { font-size:12px; }
+      .brand-name span { margin-left:7px; font-size:8px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="brand"><div class="brand-name">BLOCKS <span>CLASSIC / 01</span></div></div>
+      <div class="status"><span id="statusText">READY</span></div>
+    </header>
+    <div class="layout">
+      <section class="board-wrap" aria-label="테트리스 게임 보드">
+        <canvas id="board" width="300" height="600" aria-label="게임 보드"></canvas>
+        <div class="overlay" id="overlay">
+          <h1 id="overlayTitle">준비됐나요?</h1>
+          <p id="overlayText">블록을 쌓고 한 줄씩 지워보세요.<br>키보드 또는 화면 버튼으로 조작할 수 있어요.</p>
+          <button class="primary" id="startButton">게임 시작</button>
+        </div>
+      </section>
+      <aside>
+        <section class="card"><div class="label">점수</div><div class="score" id="score">000000</div><div class="stats"><div><div class="label">줄</div><div class="stat-value" id="lines">0</div></div><div><div class="label">레벨</div><div class="stat-value" id="level">1</div></div></div></section>
+        <section class="card"><div class="label">보관 블록 · C</div><canvas id="hold" width="150" height="100"></canvas></section>
+        <section class="card"><div class="label">다음 블록</div><canvas id="next" width="150" height="142"></canvas></section>
+        <div class="actions"><button class="secondary" id="pauseButton">일시정지</button><button class="secondary" id="restartButton">다시 시작</button></div>
+        <div class="card controls"><div class="label">조작 방법</div><div style="margin-top:8px"><span class="key">←</span><span class="key">→</span> 이동<br><span class="key">↑</span> 시계 방향 회전<br><span class="key">A</span> 반시계 방향 회전<br><span class="key">C</span> 블록 보관 / 교체<br><span class="key">↓</span> 빠르게 내리기<br><span class="key">Space</span> 즉시 내리기<br><span class="key">P</span> 일시정지</div></div>
+      </aside>
+    </div>
+    <div class="mobile-controls" aria-label="게임 조작 버튼">
+      <button data-action="left" aria-label="왼쪽">←</button><button data-action="rotate" aria-label="회전">↻</button><button data-action="right" aria-label="오른쪽">→</button><button data-action="drop" class="drop" aria-label="즉시 내리기">DROP</button>
+      <button data-action="down" aria-label="아래로">↓</button><button data-action="hold" class="hold" aria-label="블록 보관">HOLD</button><button data-action="pause" aria-label="일시정지">Ⅱ</button>
+    </div>
+    <footer><span>ARROWS TO MOVE · SPACE TO DROP</span><span>BUILT FOR ONE MORE ROUND</span></footer>
+  </main>
+  <script>
+    (() => {
+      const COLS = 10, ROWS = 20, CELL = 30;
+      const colors = { I:'#f2f2f2', O:'#dedede', T:'#c9c9c9', S:'#b4b4b4', Z:'#9f9f9f', J:'#898989', L:'#737373' };
+      const shapes = {
+        I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], O:[[1,1],[1,1]],
+        T:[[0,1,0],[1,1,1],[0,0,0]], S:[[0,1,1],[1,1,0],[0,0,0]], Z:[[1,1,0],[0,1,1],[0,0,0]],
+        J:[[1,0,0],[1,1,1],[0,0,0]], L:[[0,0,1],[1,1,1],[0,0,0]]
+      };
+      const boardCanvas = document.getElementById('board'), ctx = boardCanvas.getContext('2d');
+      const nextCanvas = document.getElementById('next'), nctx = nextCanvas.getContext('2d');
+      const holdCanvas = document.getElementById('hold'), hctx = holdCanvas.getContext('2d');
+      const overlay = document.getElementById('overlay');
+      let board, piece, nextType, holdType = null, canHold = true, bag = [], score = 0, lines = 0, level = 1;
+      let running = false, paused = false, over = false, lastTime = 0, fallTime = 0, lockTime = 0;
+      const lockDelay = 1500;
+
+      function refillBag() { bag = Object.keys(shapes); for (let i=bag.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [bag[i],bag[j]]=[bag[j],bag[i]]; } }
+      function randomType() { if (!bag.length) refillBag(); return bag.pop(); }
+      function newPiece(type) { return { type, matrix:shapes[type].map(r=>r.slice()), x:Math.floor((COLS-shapes[type][0].length)/2), y:-1 }; }
+      function collide(p, dx=0, dy=0, matrix=p.matrix) {
+        for (let y=0;y<matrix.length;y++) for (let x=0;x<matrix[y].length;x++) if (matrix[y][x]) {
+          const nx=p.x+x+dx, ny=p.y+y+dy;
+          if (nx<0 || nx>=COLS || ny>=ROWS || (ny>=0 && board[ny][nx])) return true;
+        }
+        return false;
+      }
+      function drawCell(context,x,y,type,size,alpha=1) {
+        context.globalAlpha=alpha;
+        context.fillStyle=colors[type]; context.fillRect(x*size,y*size,size,size);
+        context.strokeStyle='#000'; context.lineWidth=1; context.strokeRect(x*size+.5,y*size+.5,size-1,size-1);
+        context.globalAlpha=1;
+      }
+      function draw() {
+        ctx.clearRect(0,0,300,600); ctx.fillStyle='#000'; ctx.fillRect(0,0,300,600);
+        ctx.strokeStyle='#262626'; ctx.lineWidth=1;
+        for(let x=1;x<COLS;x++){ctx.beginPath();ctx.moveTo(x*CELL+.5,0);ctx.lineTo(x*CELL+.5,600);ctx.stroke();}
+        for(let y=1;y<ROWS;y++){ctx.beginPath();ctx.moveTo(0,y*CELL+.5);ctx.lineTo(300,y*CELL+.5);ctx.stroke();}
+        board.forEach((row,y)=>row.forEach((type,x)=>{if(type)drawCell(ctx,x,y,type,CELL);}));
+        if(piece) {
+          let ghostY=piece.y; while(!collide(piece,0,ghostY-piece.y+1)) ghostY++;
+          piece.matrix.forEach((row,y)=>row.forEach((v,x)=>{if(v && ghostY+y>=0) drawCell(ctx,piece.x+x,ghostY+y,piece.type,CELL,.19);}));
+          piece.matrix.forEach((row,y)=>row.forEach((v,x)=>{if(v && piece.y+y>=0) drawCell(ctx,piece.x+x,piece.y+y,piece.type,CELL);}));
+        }
+      }
+      function drawNext() {
+        nctx.clearRect(0,0,150,142); const m=shapes[nextType], size=24;
+        const w=m[0].length*size,h=m.length*size, ox=(150-w)/2, oy=(142-h)/2;
+        m.forEach((row,y)=>row.forEach((v,x)=>{if(v) { nctx.save(); nctx.translate(ox,oy); drawCell(nctx,x,y,nextType,size); nctx.restore(); }}));
+      }
+      function drawHold() {
+        hctx.clearRect(0,0,150,100);
+        if(!holdType){hctx.fillStyle='#b49da1';hctx.font='10px "DM Mono",monospace';hctx.textAlign='center';hctx.fillText('EMPTY',75,54);return;}
+        const m=shapes[holdType], size=22, ox=(150-m[0].length*size)/2, oy=(100-m.length*size)/2;
+        hctx.save();hctx.translate(ox,oy);
+        m.forEach((row,y)=>row.forEach((v,x)=>{if(v)drawCell(hctx,x,y,holdType,size);}));
+        hctx.restore();
+      }
+      function updateStats() { document.getElementById('score').textContent=String(score).padStart(6,'0'); document.getElementById('lines').textContent=lines; document.getElementById('level').textContent=level; }
+      function spawn() { piece=newPiece(nextType); nextType=randomType(); canHold=true; lockTime=0; drawNext(); if(collide(piece)){endGame();} }
+      function merge() {
+        let topped=false;
+        piece.matrix.forEach((row,y)=>row.forEach((v,x)=>{if(v){if(piece.y+y<0)topped=true;else board[piece.y+y][piece.x+x]=piece.type;}}));
+        if(topped){endGame();return;}
+        let cleared=0;
+        for(let y=ROWS-1;y>=0;){ if(board[y].every(Boolean)){board.splice(y,1);board.unshift(Array(COLS).fill(0));cleared++;}else y--; }
+        if(cleared){ const points=[0,100,300,500,800]; score+=points[cleared]*level; lines+=cleared; level=1+Math.floor(lines/10); updateStats(); }
+        spawn();
+      }
+      function move(dx,dy) { if(!running||paused||over)return false; if(!collide(piece,dx,dy)){piece.x+=dx;piece.y+=dy;if(dy>0)lockTime=0;draw();return true;} return false; }
+      function rotate(direction=1) {
+        if(!running||paused||over)return;
+        const m=piece.matrix;
+        const rotated=direction>0 ? m[0].map((_,i)=>m.map(row=>row[i]).reverse()) : m[0].map((_,i)=>m.map(row=>row[m[0].length-1-i]));
+        const kicks=[[0,0],[-1,0],[1,0],[-2,0],[2,0],[0,-1],[-1,-1],[1,-1],[0,-2]];
+        for(const [dx,dy] of kicks) if(!collide(piece,dx,dy,rotated)){piece.matrix=rotated;piece.x+=dx;piece.y+=dy;draw();return;}
+      }
+      function holdPiece() {
+        if(!running||paused||over||!canHold)return;
+        const currentType=piece.type;
+        if(holdType){const storedType=holdType;holdType=currentType;piece=newPiece(storedType);if(collide(piece)){endGame();}}
+        else {holdType=currentType;spawn();}
+        canHold=false;drawHold();draw();
+      }
+      function hardDrop() { if(!running||paused||over)return; let distance=0; while(!collide(piece,0,1)){piece.y++;distance++;} score+=distance*2; updateStats(); merge(); draw(); }
+      function setOverlay(title, message, button, show=true) { document.getElementById('overlayTitle').textContent=title; document.getElementById('overlayText').innerHTML=message; document.getElementById('startButton').textContent=button; overlay.classList.toggle('hidden',!show); }
+      function setStatus(text) { document.getElementById('statusText').textContent=text; }
+      function startGame() {
+        if(document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        board=Array.from({length:ROWS},()=>Array(COLS).fill(0)); score=0;lines=0;level=1;bag=[];holdType=null;canHold=true;running=true;paused=false;over=false;fallTime=0;lockTime=0;
+        nextType=randomType();updateStats();drawHold();spawn();setOverlay('', '', '', false);setStatus('PLAYING',true);document.getElementById('pauseButton').textContent='일시정지';draw();
+      }
+      function endGame() { running=false;over=true;setStatus('GAME OVER',false);setOverlay('게임 오버',`최종 점수 <strong style="color:#fff">${String(score).padStart(6,'0')}</strong><br>한 판 더 도전해볼까요?`,'다시 하기',true); }
+      function togglePause() {
+        if(over)return;
+        if(!running){startGame();return;}
+        paused=!paused;document.getElementById('pauseButton').textContent=paused?'계속하기':'일시정지';
+        setStatus(paused?'PAUSED':'PLAYING',!paused);
+        if(paused)setOverlay('잠시 쉬어가기','준비되면 계속 버튼을 눌러주세요.','계속하기',true);else setOverlay('','','',false);
+      }
+      function frame(time=0) {
+        const delta=time-lastTime;lastTime=time;
+        if(running&&!paused&&!over){
+          if(collide(piece,0,1)){lockTime+=delta;if(lockTime>=lockDelay){merge();lockTime=0;}}
+          else lockTime=0;
+          fallTime+=delta;const interval=Math.max(90,850-(level-1)*65);if(fallTime>interval){move(0,1);fallTime=0;}
+        }
+        requestAnimationFrame(frame);
+      }
+      document.getElementById('startButton').addEventListener('click',()=>{if(paused)togglePause();else startGame();});
+      document.getElementById('restartButton').addEventListener('click',startGame);
+      document.getElementById('pauseButton').addEventListener('click',togglePause);
+      document.addEventListener('keydown',e=>{
+        const isSpace=e.code==='Space'||e.key===' '||e.key==='Spacebar';
+        if(isSpace){e.preventDefault();if(!e.repeat)hardDrop();return;}
+        const keys=['ArrowLeft','ArrowRight','ArrowDown','ArrowUp']; if(keys.includes(e.key))e.preventDefault();
+        if(e.key==='p'||e.key==='P'||e.key==='Escape'){togglePause();return;}
+        if(e.key.toLowerCase()==='c'){if(!e.repeat)holdPiece();return;}
+        if(e.key.toLowerCase()==='a'){if(!e.repeat)rotate(-1);return;}
+        if(e.key==='ArrowLeft')move(-1,0); else if(e.key==='ArrowRight')move(1,0); else if(e.key==='ArrowDown'){if(move(0,1)){score++;updateStats();}}
+        else if(e.key==='ArrowUp'||e.key==='x'||e.key==='X')rotate();
+      });
+      document.querySelectorAll('.mobile-controls button').forEach(btn=>{
+        const act=()=>{const a=btn.dataset.action;if(a==='left')move(-1,0);else if(a==='right')move(1,0);else if(a==='down'){if(move(0,1)){score++;updateStats();}}else if(a==='rotate')rotate();else if(a==='drop')hardDrop();else if(a==='hold')holdPiece();else if(a==='pause')togglePause();};
+        btn.addEventListener('click',act);
+        if(btn.dataset.action==='left'||btn.dataset.action==='right'||btn.dataset.action==='down') {let timer;btn.addEventListener('pointerdown',()=>{timer=setInterval(act,90);});['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,()=>clearInterval(timer)));}
+      });
+      board=Array.from({length:ROWS},()=>Array(COLS).fill(0));nextType='T';drawNext();drawHold();draw();requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
